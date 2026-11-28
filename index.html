@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>디데이 달력</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="남은 날, 지난 날, 기념일을 세는 D-day 앱">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="디데이">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 친근하고 담백한 개인 도구. 숫자가 주인공.
+   IDEA: 벽에 거는 일력(한 장씩 뜯는 달력) — 카드마다 링 두 개와 큰 숫자.
+   PICTURE: 맨 위의 대표 D-day 한 장, 그 아래 일력 카드 묶음.
+   COLOUR and TYPE: 테마 7종, 카테고리 색은 카드 머리띠에. 숫자 Black Han Sans, 본문 Noto Sans KR.
+   LAYOUT: 상단 바 → 대표 카드 → 탭·필터·도구 → 반응형 그리드. 상세·편집·공유·설정·휴지통은 모달. */
+:root{--bg:#fff;--card:#f5f5f3;--ink:#141414;--sub:#6b6b6b;--line:#e2e2de;--ac:#e5322d;--acink:#fff;--past:#8a8a8a;color-scheme:light}
+:root[data-p=night]{--bg:#0f1115;--card:#1b1e25;--ink:#eef0f4;--sub:#9aa1ad;--line:#2b303a;--ac:#ff5a4e;--acink:#fff;--past:#7d8490;color-scheme:dark}
+:root[data-p=mint]{--bg:#e6f4ee;--card:#fff;--ink:#0d2b22;--sub:#4d6b61;--line:#cfe3da;--ac:#0f8a5f;--acink:#fff;--past:#6f8a80}
+:root[data-p=sakura]{--bg:#fdeef3;--card:#fff;--ink:#3a1420;--sub:#86606b;--line:#f4d5df;--ac:#d93d74;--acink:#fff;--past:#a3848d}
+:root[data-p=ocean]{--bg:#0b2a4a;--card:#12385f;--ink:#eaf3ff;--sub:#a9c3de;--line:#1f4a76;--ac:#46c2ff;--acink:#06223d;--past:#88a6c4;color-scheme:dark}
+:root[data-p=mono]{--bg:#efefef;--card:#fff;--ink:#000;--sub:#555;--line:#d6d6d6;--ac:#111;--acink:#fff;--past:#777}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;transition:background .25s,color .25s}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.hide{display:none!important}
+header{display:flex;align-items:center;gap:8px;padding-block:16px}
+header h1{font:400 24px/1 "Black Han Sans",sans-serif;margin:0 auto 0 0}
+header h1 b{color:var(--ac);font-weight:400}
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);position:relative}
+.ib svg,.ic{width:20px;height:20px;flex:none}
+.badge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--ac);color:var(--acink);font-size:12px;line-height:20px;font-weight:700}
+.badge:empty{display:none}
+/* 대표 카드 */
+.hero{position:relative;background:var(--ac);color:var(--acink);border-radius:22px;padding:34px clamp(20px,4vw,48px) 28px;margin:4px 0 20px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;align-items:end}
+.rings{position:absolute;top:12px;left:0;right:0;display:flex;justify-content:center;gap:40%}
+.rings i,.card .top i{width:14px;height:14px;border-radius:50%;background:var(--bg);box-shadow:inset 0 2px 3px rgba(0,0,0,.25)}
+.hero small{display:block;font-size:14px;opacity:.85;margin-top:6px}
+.hero .big{font:400 clamp(64px,15vw,148px)/1 "Black Han Sans",sans-serif;margin:8px 0 6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hero h2{margin:0;font-size:clamp(20px,3vw,28px);line-height:1.25;text-wrap:balance}
+.hero p{margin:4px 0 0;opacity:.9}
+.hero.empty{text-align:center;grid-template-columns:1fr}
+.hero.empty .big{font-size:clamp(48px,10vw,96px)}
+.hero .cta{margin-top:16px;height:48px;padding:0 22px;border-radius:14px;border:0;background:var(--acink);color:var(--ac);font-weight:700}
+.hero .bar{background:rgba(255,255,255,.3);margin-top:14px;max-width:460px}
+.hero .bar i{background:var(--acink)}
+.hero .pl{color:inherit;opacity:.85;max-width:460px}
+.next{list-style:none;margin:0;padding:0;align-self:end}
+.next li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.28)}
+:root[data-p=ocean] .next li{border-color:rgba(6,34,61,.25)}
+.next b{font:400 22px/1.2 "Black Han Sans",sans-serif;white-space:nowrap}
+.next span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.next .h{font-size:13px;opacity:.85;border:0;padding-bottom:4px}
+/* 탭·필터·도구 */
+.tabs{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:12px}
+.tabs button{height:38px;padding:0 16px;border:0;border-radius:10px;background:none;color:var(--sub);font-weight:500}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tabs em{font-style:normal;opacity:.7;margin-left:4px}
+.filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:none}
+.filters button{flex:none;height:36px;padding:0 14px;border:1px solid var(--line);border-radius:18px;background:var(--card);font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.filters button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.tools input,.tools select{height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px;font-size:16px}
+.tools input{flex:1 1 200px}
+.add{height:44px;padding:0 18px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.add svg{width:18px;height:18px}
+.sample{color:var(--sub);font-size:13px;margin:-6px 0 16px}
+/* 카드 */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px;padding-bottom:48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;animation:in .3s ease both}
+.card .top{height:34px;background:var(--cc,var(--ac));display:flex;align-items:center;justify-content:center;gap:44%;position:relative}
+.card.past:not([style]) .top{background:var(--past)}
+.tag{position:absolute;top:7px;font-size:12px;font-weight:700;color:#fff;background:rgba(0,0,0,.22);padding:1px 8px;border-radius:9px;white-space:nowrap}
+.tag.l{left:10px}.tag.r{right:10px}
+.card .body{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;text-align:left;border:0;background:none;padding:14px 18px 10px;flex:1}
+.card .num{font:400 clamp(40px,6vw,54px)/1.05 "Black Han Sans",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.card.fut .num,.card.today .num{color:var(--cc,var(--ac))}
+:root[data-p=ocean] .card.fut .num,:root[data-p=night] .card.fut .num{filter:brightness(1.25)}
+.card.past .num{color:var(--past)}
+.card h3{margin:6px 0 0;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.when{margin:2px 0 0;color:var(--sub);font-size:14px}
+.ms{margin:6px 0 0;font-size:14px;font-weight:500}
+.ms b{color:var(--cc,var(--ac))}
+.memo{margin:6px 0 0;color:var(--sub);font-size:14px;overflow-wrap:anywhere}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;background:var(--cc,var(--ac));border-radius:4px}
+.pl{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--sub);margin-top:3px}
+.acts{display:flex;border-top:1px solid var(--line)}
+.acts button{flex:1;height:44px;border:0;background:none;color:var(--sub);display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:13px;padding:0 2px}
+.acts button+button{border-left:1px solid var(--line)}
+.acts button:hover{color:var(--ink)}
+.acts svg{width:16px;height:16px;flex:none}
+.none{grid-column:1/-1;text-align:center;color:var(--sub);padding:32px 0}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+/* 모달 */
+dialog{border:0;border-radius:20px;padding:0;background:var(--bg);color:var(--ink);width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dh{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 6px;position:sticky;top:0;background:var(--bg);z-index:1}
+.dh h2{margin:0;font-size:20px}
+.db{padding:6px 20px 20px}
+.x{width:44px;height:44px;border:0;background:none;font-size:26px;color:var(--sub);flex:none}
+.f{display:block;margin:14px 0 6px;font-weight:500;font-size:14px}
+.hint{color:var(--sub);font-size:13px;margin:6px 0 0}
+.in{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px;font-size:16px}
+textarea.in{height:76px;padding:10px 12px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button,.chips label{height:36px;padding:0 12px;border:1px solid var(--line);border-radius:18px;background:var(--card);font-size:14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips label:has(input:checked){border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac);font-weight:700}
+.chips label:has(input:focus-visible){outline:3px solid var(--ac)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg label{display:flex;flex-direction:column;justify-content:center;min-height:52px;border:1px solid var(--line);border-radius:12px;padding:6px 12px;background:var(--card);cursor:pointer;font-size:14px;font-weight:500}
+.seg label small{color:var(--sub);font-size:13px;font-weight:400}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}
+.seg label:has(input:focus-visible){outline:3px solid var(--ac)}
+.lun{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--ac);flex:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:18px}
+.btn{min-height:46px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:500}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:var(--acink);font-weight:700}
+.btn.dan{background:#c62828;border-color:#c62828;color:#fff}
+.btn.sm{min-height:40px;padding:0 14px;font-size:14px}
+.err{color:#d32f2f;font-size:13px;min-height:18px;margin:4px 0 0}
+.ok{color:var(--sub);font-size:13px;margin:6px 0 0}
+fieldset{border:0;padding:0;margin:0}
+.sec{border-top:1px solid var(--line);padding-top:6px;margin-top:16px}
+.sec h3{font-size:16px;margin:10px 0 2px}
+/* 상세 */
+.vbig{font:400 clamp(56px,14vw,96px)/1 "Black Han Sans",sans-serif;color:var(--cc,var(--ac));margin:4px 0 6px;white-space:nowrap}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:14px 0 0;font-size:15px}
+.kv dt{color:var(--sub)}.kv dd{margin:0;overflow-wrap:anywhere}
+.ml{list-style:none;margin:8px 0 0;padding:0}
+.ml li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.ml li b{min-width:4.5em}
+.ml li span{color:var(--sub);flex:1}
+.ml li em{font-style:normal;font-weight:700;white-space:nowrap;color:var(--cc,var(--ac))}
+.ml li.pastm{opacity:.55}
+.linkbtn{border:0;background:none;color:var(--sub);text-decoration:underline;padding:10px 0;font-size:14px;min-height:44px}
+/* 휴지통 */
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tl .t{flex:1}
+.tl .t b{display:block;overflow-wrap:anywhere}
+.tl .t span{color:var(--sub);font-size:13px}
+.tl button{height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:14px;white-space:nowrap}
+.tl button.rs{border-color:var(--ac);color:var(--ac);font-weight:700}
+/* 테마 */
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.sw button{border:2px solid transparent;border-radius:14px;padding:0;overflow:hidden;background:none;text-align:left}
+.sw button[aria-pressed=true]{border-color:var(--ac)}
+.sw .pv{height:64px;display:flex;align-items:flex-end;padding:8px;gap:6px}
+.sw .pv i{display:block;width:26px;height:26px;border-radius:8px}
+.sw span{display:block;padding:8px 10px;font-size:14px;background:var(--card)}
+.box{margin-top:10px;padding:14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:14px;color:var(--sub)}
+.box b{color:var(--ink)}
+/* 공유 */
+.shot{display:block;width:100%;max-height:56vh;object-fit:contain;border-radius:14px;background:var(--card)}
+/* 토스트 */
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(-50%,140%);visibility:hidden;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 24px);transition:transform .25s,visibility .25s;z-index:9;font-size:15px;min-height:52px}
+.toast.on{transform:translate(-50%,0);visibility:visible}
+.toast button{height:40px;padding:0 14px;border:0;border-radius:10px;background:var(--ac);color:var(--acink);font-weight:700;white-space:nowrap}
+@media(max-width:720px){.hero{grid-template-columns:1fr}.next{display:none}}
+@media(max-width:600px){header h1{font-size:21px}.ib{padding:0}.ib .lb{display:none}.tools input{flex-basis:100%}.tools select{flex:1}.row .btn{flex:1}.lun{grid-template-columns:1fr 1fr 1fr}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>디데이 <b>달력</b></h1>
+    <button class="ib hide" id="bInstall" aria-label="앱 설치"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg><span class="lb">설치</span></button>
+    <button class="ib" id="bTheme" aria-label="테마"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg><span class="lb">테마</span></button>
+    <button class="ib" id="bSet" aria-label="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="lb">설정</span></button>
+    <button class="ib" id="bTrash" aria-label="휴지통"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span class="lb">휴지통</span><span class="badge" id="tCount"></span></button>
+  </header>
+
+  <section id="hero" class="hero" aria-live="polite"></section>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="active" aria-selected="true">진행 중<em id="nActive"></em></button>
+    <button role="tab" data-tab="archive" aria-selected="false">보관함<em id="nArch"></em></button>
+  </div>
+  <div class="filters" id="filters" aria-label="카테고리 필터"></div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="이름·메모·카테고리 검색" aria-label="검색">
+    <select id="sort" aria-label="정렬">
+      <option value="near">가까운 날 순</option>
+      <option value="date">날짜 순</option>
+      <option value="name">이름 순</option>
+      <option value="new">최근 추가 순</option>
+    </select>
+    <button class="add" id="bAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>추가</button>
+  </div>
+  <p class="sample hide" id="sample">처음 열면 예시 D-day 4개가 들어 있어요. 지우거나 고쳐 쓰세요.</p>
+  <main class="grid" id="grid"></main>
+</div>
+
+<!-- 추가·수정 -->
+<dialog id="dEdit" aria-labelledby="eTitle">
+  <form id="fEdit" novalidate>
+    <div class="dh"><h2 id="eTitle">D-day 추가</h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+    <div class="db">
+      <label class="f" for="iTitle">이름</label>
+      <input class="in" id="iTitle" maxlength="40" placeholder="예: 여름휴가, 엄마 생신, 만난 날" autocomplete="off">
+
+      <span class="f">날짜</span>
+      <div class="seg" role="radiogroup" aria-label="양력·음력">
+        <label><input type="radio" name="cal" value="solar" checked>양력</label>
+        <label><input type="radio" name="cal" value="lunar">음력<small>한국천문연구원 기준</small></label>
+      </div>
+      <div id="solarBox" style="margin-top:8px">
+        <input class="in" id="iDate" type="date" aria-label="양력 날짜">
+        <div class="chips" id="chips"><button type="button" data-d="0">오늘</button><button type="button" data-d="30">+30일</button><button type="button" data-d="100">+100일</button><button type="button" data-d="365">+1년</button></div>
+      </div>
+      <div id="lunarBox" class="hide" style="margin-top:8px">
+        <div class="lun">
+          <input class="in" id="lY" type="number" inputmode="numeric" min="1000" max="2050" aria-label="음력 연도">
+          <select class="in" id="lM" aria-label="음력 월"></select>
+          <select class="in" id="lD" aria-label="음력 일"></select>
+        </div>
+        <label class="chk"><input type="checkbox" id="lLeap">윤달</label>
+        <p class="ok" id="lPrev"></p>
+      </div>
+      <p class="err" id="eErr"></p>
+
+      <span class="f">계산 방식</span>
+      <div class="seg" role="radiogroup" aria-label="계산 방식">
+        <label><input type="radio" name="mode" value="dday" checked>D-day<small>D-10 · D-Day · D+3</small></label>
+        <label><input type="radio" name="mode" value="count">기념일<small>그날을 1일째로, 100일·주년 계산</small></label>
+      </div>
+      <div id="ddayOpts">
+        <label class="chk"><input type="checkbox" id="iRepeat">매년 반복 <small style="color:var(--sub)">생일·기념일처럼 해마다 다시 세기</small></label>
+        <label class="f" for="iStart">시작일 (선택)</label>
+        <input class="in" id="iStart" type="date">
+        <p class="hint">시작일을 넣으면 진행률 막대가 보여요. 매년 반복은 지난 회차부터 자동으로 계산해요.</p>
+      </div>
+
+      <span class="f">카테고리</span>
+      <div class="chips" id="catPick"></div>
+
+      <span class="f">알림</span>
+      <div class="chips" id="remPick"></div>
+      <p class="hint" id="remHint"></p>
+
+      <label class="f" for="iMemo">메모 (선택)</label>
+      <textarea class="in" id="iMemo" maxlength="80" placeholder="짧은 메모"></textarea>
+      <label class="chk"><input type="checkbox" id="iPin">맨 위 대표 D-day로 고정</label>
+      <div class="row"><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn pri">저장</button></div>
+    </div>
+  </form>
+</dialog>
+
+<!-- 상세 -->
+<dialog id="dView" aria-label="D-day 자세히"><div class="dh"><h2 id="vTitle"></h2><button class="x" data-close aria-label="닫기">×</button></div><div class="db" id="vBody"></div></dialog>
+
+<!-- 공유 -->
+<dialog id="dShare" aria-labelledby="sTitle">
+  <div class="dh"><h2 id="sTitle">공유 카드</h2><button class="x" data-close aria-label="닫기">×</button></div>
+  <div class="db">
+    <img class="shot" id="shot" alt="공유용 D-day 카드 미리보기">
+    <p class="hint" id="sHint">휴대폰에서는 이미지를 길게 눌러 저장할 수도 있어요.</p>
+    <div class="row">
+      <button class="btn" id="sCopy">문구 복사</button>
+      <button class="btn" id="sSave">이미지 저장</button>
+      <button class="btn pri" id="sShare">공유하기</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 설정 -->
+<dialog id="dSet" aria-labelledby="setTitle">
+  <div class="dh"><h2 id="setTitle">설정</h2><button class="x" data-close aria-label="닫기">×</button></div>
+  <div class="db">
+    <h3 style="margin:4px 0 2px;font-size:16px">알림</h3>
+    <p class="ok" id="nStatus"></p>
+    <div class="row" style="justify-content:flex-start;margin-top:8px">
+      <button class="btn sm pri" id="nOn">알림 켜기</button>
+      <button class="btn sm" id="nTest">테스트 알림</button>
+      <label class="f" for="nHour" style="margin:0;align-self:center">알림 시각</label>
+      <select class="in" id="nHour" style="width:auto;height:40px"></select>
+    </div>
+    <div class="box">항목마다 <b>당일·1일 전·3일 전·7일 전·30일 전</b> 중에 골라 두면, 정한 시각 이후 앱을 열 때 알려줘요. 안드로이드 크롬에 <b>설치</b>하면 하루 몇 번 백그라운드에서도 확인해요(간격은 브라우저가 정해요). 아이폰은 홈 화면에 추가한 뒤 앱을 열 때 울려요.</div>
+
+    <div class="sec"><h3>백업·복원</h3>
+      <p class="hint">데이터는 이 브라우저에만 저장돼요. 기기를 바꾸거나 캐시를 지우기 전에 백업해 두세요.</p>
+      <div class="row" style="justify-content:flex-start;margin-top:10px">
+        <button class="btn sm pri" id="bkSave">백업 파일 저장</button>
+        <button class="btn sm" id="bkCopy">백업 내용 복사</button>
+        <label class="btn sm" style="display:inline-flex;align-items:center;cursor:pointer">파일 불러오기<input type="file" id="bkFile" accept=".json,application/json" class="hide"></label>
+      </div>
+      <label class="f" for="bkText">또는 백업 내용 붙여넣기</label>
+      <textarea class="in" id="bkText" placeholder='{"app":"dday", ...}'></textarea>
+      <div class="seg" style="margin-top:8px" role="radiogroup" aria-label="불러오기 방식">
+        <label><input type="radio" name="bkMode" value="merge" checked>합치기<small>지금 목록에 없는 항목만 추가</small></label>
+        <label><input type="radio" name="bkMode" value="replace">덮어쓰기<small>지금 목록을 백업으로 바꾸기</small></label>
+      </div>
+      <div class="row" style="justify-content:flex-start"><button class="btn sm" id="bkLoad">붙여넣은 내용 불러오기</button></div>
+      <p class="ok" id="bkMsg"></p>
+    </div>
+
+    <div class="sec"><h3>보관 정리</h3>
+      <p class="hint">반복이 아닌 지난 D-day를 한 번에 보관함으로 옮겨요.</p>
+      <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn sm" id="bArchPast">지난 D-day 모두 보관</button></div>
+    </div>
+
+    <div class="sec"><h3>앱 설치</h3><div class="box" id="instTip" style="margin-top:6px"></div></div>
+  </div>
+</dialog>
+
+<dialog id="dTrash" aria-labelledby="trTitle">
+  <div class="dh"><h2 id="trTitle">휴지통</h2><button class="x" data-close aria-label="닫기">×</button></div>
+  <div class="db">
+    <p class="hint" style="margin:0 0 6px">지운 항목은 30일 동안 보관한 뒤 자동으로 비워져요.</p>
+    <ul class="tl" id="tList"></ul>
+    <div class="row"><button class="btn" data-close>닫기</button><button class="btn dan" id="bEmpty">휴지통 비우기</button></div>
+  </div>
+</dialog>
+
+<dialog id="dTheme" aria-labelledby="thTitle">
+  <div class="dh"><h2 id="thTitle">테마</h2><button class="x" data-close aria-label="닫기">×</button></div>
+  <div class="db"><div class="sw" id="sw"></div></div>
+</dialog>
+
+<dialog id="dAsk">
+  <div class="db" style="padding-top:22px">
+    <p id="askMsg" style="margin:0;font-size:17px"></p>
+    <div class="row"><button class="btn" id="askNo">취소</button><button class="btn dan" id="askYes">삭제</button></div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tUndo">되돌리기</button></div>
+
+<script src="lunar.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
